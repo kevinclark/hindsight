@@ -9,13 +9,14 @@
 import type { Board, BoardIssue } from '../board/model.ts'
 import { startedAt, upcoming } from '../now/now.ts'
 import type { RobotProfile } from '../profiles/types.ts'
-import { batteryTable } from '../session/batteries.ts'
+import { batteryTable, type BatteryRow } from '../session/batteries.ts'
 import type { Session } from '../session/session.ts'
 import type { MatchSummary, SummaryFinding } from '../session/summary.ts'
+import { trendLabel } from '../session/trends.ts'
 import type { ScheduledMatch } from '../tba/schedule.ts'
 import type { BannerState, CardState, Look, Words } from './look.ts'
 
-export interface PitCard { key: string; area: string; state: CardState; say: string; do: string; from: string }
+export interface PitCard { key: string; area: string; state: CardState; say: string; do: string; from: string; /** Other problems on the same part with something else to do. */ more: number }
 export interface PitTile { area: string; state: 'ok' | 'older' | 'noData'; from: string | null }
 export interface PitBattery { name: string | null; state: 'ok' | 'check' | 'noData'; line: string; chosen: boolean }
 export interface PitState {
@@ -57,45 +58,60 @@ const FAMILY: Record<string, string> = { power: 'Power', battery: 'Power', can: 
 export function pitState(input: PitInput): PitState {
   const { board, session, look, profile, now } = input
   const last = board.tl.last?.label ?? null
-  const lastIndex = session.matches.length - 1
-  const wanted = (i: BoardIssue) => i.open && !i.grey && !i.awaitingClean && i.status !== 'deferred'
-  const issues = board.rows.flatMap((r) => r.group?.open ?? [r]).filter(wanted)
-  // Devices that dropped together are one event: one card in the group's words, and a small tile on each part it touched.
-  const heads = new Map(board.rows.flatMap((r) => (r.group ? r.group.open.map((i) => [i, r.group!.head] as const) : [])))
-  const areas = areasOf(profile, look)
-  const shown = issues.flatMap((issue) => {
-    const words = wordsFor(issue, look)
-    return words.state === 'hide' ? [] : [{ issue, state: words.state, words, area: words.area ?? areaOf(issue, profile, look) }]
-  })
-  // One card per part, its worst issue. Seen in the last match or in a pit run since; else it is an older one.
-  const byArea = new Map<string, PitCard>()
+  // The last match on the field: a pit log moved into the event by hand, or one with no date, sorts after it.
+  const lastIndex = session.matches.indexOf(lastOnField(session)!)
+  // One card per part: its worst problem, and how many others there ask for something else to be done.
+  const byArea = new Map<string, PitCard[]>()
   const older = new Map<string, string>()
-  for (const s of shown) {
-    const seen = lastSeen(s.issue, session, last, !!s.words.matchesOnly)
-    if (!seen) continue
-    if (!seen.fresh) {
-      if (s.issue.priority === 'red') older.set(s.area, seen.label)
-      continue
+  const add = (card: PitCard) => byArea.set(card.area, [...(byArea.get(card.area) ?? []), card])
+  const cardFor = (issue: BoardIssue): PitCard | null => {
+    const words = wordsFor(issue, look)
+    const area = words.area ?? areaOf(issue, profile, look)
+    const seen = lastSeen(issue, session, lastIndex, last, !!words.matchesOnly)
+    if (!seen) return null
+    // Put off, not seen lately, or left off the display: a red is still open, so its part never reads ok.
+    if (!seen.fresh || words.state === 'hide' || issue.status === 'deferred' || issue.grey || issue.awaitingClean) {
+      if (issue.priority === 'red') older.set(area, issue.status === 'deferred' ? 'later' : seen.label)
+      return null
     }
-    const state: CardState = s.issue.status === 'check' ? 'fixed' : s.state
-    const head = heads.get(s.issue)
-    if (head) older.set(s.area, seen.label)
-    const card: PitCard = head ? { key: head, area: FAMILY[s.issue.rule.split('/')[0]] ?? s.area, state, say: head, do: 'Check the wiring they share.', from: seen.label } : { key: s.issue.key, area: s.area, state, say: fill(s.words.say, s.issue, seen.finding), do: s.words.do ?? firstSentence(s.issue.nextStep), from: seen.label }
-    const had = byArea.get(card.area)
-    if (!had || RANK[state] < RANK[had.state]) byArea.set(card.area, card)
+    return { key: issue.key, area, state: issue.status === 'check' ? 'fixed' : words.state, say: fill(words.say, issue, seen.finding), do: words.do ?? firstSentence(issue.nextStep), from: seen.label, more: 0 }
   }
-  const cards = [...byArea.values()].sort((a, b) => RANK[a.state] - RANK[b.state])
-  const names = [...new Set([...areas, ...older.keys()])].filter((a) => !byArea.has(a))
-  const tiles = names.map((area): PitTile => (last === null ? { area, state: 'noData', from: null } : older.has(area) ? { area, state: 'older', from: older.get(area)! } : { area, state: 'ok', from: null }))
+  for (const row of board.rows) {
+    if (!row.group) { const card = row.open ? cardFor(row) : null; if (card) add(card); continue }
+    // Devices that dropped together are one event: one card in the group's words, and a small tile on each part it touched.
+    const cards = row.group.open.flatMap((i) => cardFor(i) ?? []).sort(worstFirst)
+    if (!cards.length) continue
+    for (const c of cards) older.set(c.area, c.from)
+    add({ ...cards[0], key: row.group.head, area: FAMILY[family(row.group.members[0].rule)] ?? 'Code', say: row.group.head, do: 'Check the wiring they share.' })
+  }
+  const cards = [...byArea.values()].map((all) => {
+    const [worst] = all.sort(worstFirst)
+    return { ...worst, more: new Set(all.map((c) => c.do)).size - 1 }
+  }).sort(worstFirst)
+  const names = [...new Set([...areasOf(profile, look), ...older.keys()])].filter((a) => !byArea.has(a))
+  const tiles = names.map((area): PitTile => {
+    if (older.has(area)) return { area, state: 'older', from: older.get(area)! }
+    return { area, state: checked(area, session.matches[lastIndex]) ? 'ok' : 'noData', from: null }
+  })
   const count = (s: CardState) => cards.filter((c) => c.state === s).length
   const counts = { fault: count('fault'), check: count('check'), software: count('software'), fixed: count('fixed'), ok: tiles.filter((t) => t.state === 'ok').length, older: tiles.filter((t) => t.state === 'older').length }
   const next = input.schedule ? upcoming(input.schedule, now, board.tl.nextPos) : null
   return {
     now, replay: !!input.replay, last, missing: missingLog(input),
-    banner: last === null ? 'noData' : counts.fault ? 'notReady' : counts.check || counts.fixed ? 'checkFirst' : 'runCheck',
+    banner: counts.fault ? 'notReady' : counts.check || counts.fixed ? 'checkFirst' : last === null ? 'noData' : 'runCheck',
     next: next ? { label: next.label, startsAt: next.startsAt, queueAt: next.nexus?.queue ?? null, status: next.nexus?.status ?? null } : board.tl.next ? { label: board.tl.next.label, startsAt: board.tl.next.startsAt, queueAt: null, status: null } : null,
-    battery: batteryFor(input), cameras: camerasOf(profile, shown.map((s) => s.issue), lastIndex, last), cards, tiles, counts, open: board.rows.length,
+    battery: batteryFor(input), cameras: camerasOf(profile, session.matches[lastIndex], last), cards, tiles, counts, open: board.rows.length,
   }
+}
+const worstFirst = (a: PitCard, b: PitCard) => RANK[a.state] - RANK[b.state]
+const lastOnField = (session: PitInput['session']) => session.matches.filter((m) => m.onField && m.playedAt !== null).at(-1)
+const family = (rule: string) => rule.split('/')[0]
+
+/** Whether the last match's log let any check of this kind run: a tile is ok only when something looked. */
+function checked(area: string, last: MatchSummary | undefined): boolean {
+  const kinds = Object.keys(FAMILY).filter((f) => FAMILY[f] === area)
+  const own = area === 'Code' ? ['loop', 'auto', 'build', 'alerts'] : kinds.length ? kinds : ['can', 'mech']
+  return Object.entries(last?.rules ?? {}).some(([rule, r]) => own.includes(family(rule)) && r.status !== 'not checked')
 }
 
 /** What look.ts says about an issue; a priority a person set on the Board wins. */
@@ -104,21 +120,22 @@ function wordsFor(issue: BoardIssue, look: Look): Words {
   const listed: Words = look.checks[narrow ?? issue.rule] ?? { state: issue.priority === 'red' ? 'fault' : 'hide' }
   if (issue.prioritySet && issue.priority === 'low') return { ...listed, state: 'hide' }
   if (issue.prioritySet && issue.priority === 'red') return { ...listed, state: 'fault' }
+  if (issue.prioritySet && listed.state === 'fault') return { ...listed, state: 'check' }
   // An alert the Board does not call red says nothing worth reading across a pit.
   return issue.rule === 'alerts/passthrough' && issue.priority !== 'red' ? { ...listed, state: 'hide' } : listed
 }
 
 interface Seen { label: string; fresh: boolean; finding: SummaryFinding | undefined }
-/** Its latest sighting and that log's own finding; fresh when it is the last match or a pit run since. Null: only in pit runs, which this check leaves out. */
-function lastSeen(issue: BoardIssue, session: PitInput['session'], last: string | null, matchesOnly: boolean): Seen | null {
-  const findingIn = (m: MatchSummary | undefined) => m?.rules[issue.rule]?.findings.find((f) => f.key === issue.key)
-  const lastAt = session.matches.at(-1)?.playedAt ?? -Infinity
-  const match = issue.firedIn.at(-1)
-  const inLast = match !== undefined && match === session.matches.length - 1
-  const pit = matchesOnly ? undefined : (session.pitRuns ?? []).filter((p) => (p.playedAt ?? -Infinity) > lastAt && findingIn(p) && findingIn(p)!.severity !== 'info').at(-1)
+/** Its latest sighting and that log's own finding; fresh when it is the last match or a pit run since. One marked "not a real problem" is no sighting. Null: none left. */
+function lastSeen(issue: BoardIssue, session: PitInput['session'], lastIndex: number, last: string | null, matchesOnly: boolean): Seen | null {
+  const findingIn = (m: MatchSummary | undefined) => m?.rules[issue.rule]?.findings.find((f) => f.key === issue.key && f.severity !== 'info' && !f.wrongMark)
+  const lastAt = session.matches[lastIndex]?.playedAt ?? -Infinity
+  const pits = matchesOnly ? [] : (session.pitRuns ?? []).filter(findingIn)
+  const pit = pits.filter((p) => (p.playedAt ?? -Infinity) > lastAt).at(-1)
   if (pit) return { label: 'pit run', fresh: true, finding: findingIn(pit) }
-  if (match !== undefined) return { label: inLast ? last! : issue.sightings.filter((s) => s.kind === 'match').at(-1)!.label, fresh: inLast, finding: findingIn(session.matches[match]) }
-  return matchesOnly ? null : { label: 'pit run', fresh: false, finding: undefined }
+  const match = issue.firedIn.filter((i) => findingIn(session.matches[i])).at(-1)
+  if (match !== undefined) return { label: match === lastIndex ? last! : trendLabel(session.matches[match], match), fresh: match === lastIndex, finding: findingIn(session.matches[match]) }
+  return pits.length ? { label: 'pit run', fresh: false, finding: undefined } : null
 }
 
 const joined = (part: string, look: Look): string | null => look.areas.find((a) => a.parts.some((p) => part.toLowerCase().startsWith(p.toLowerCase())))?.name ?? null
@@ -129,10 +146,14 @@ function areasOf(profile: RobotProfile | undefined, look: Look): string[] {
   return [...new Set([...parts, ...(profile?.cameras.length ? ['Vision'] : []), ...GENERAL])]
 }
 function areaOf(issue: BoardIssue, profile: RobotProfile | undefined, look: Look): string {
-  const about = issue.about ?? ''
-  if (profile?.cameras.some((c) => about.includes(c.name))) return 'Vision'
-  if (issue.byProfile) return joined(issue.mechanism, look) ?? issue.mechanism
-  return FAMILY[issue.rule.split('/')[0]] ?? 'Code'
+  if (issue.byProfile && !profile?.cameras.some((c) => c.name === issue.mechanism)) return joined(issue.mechanism, look) ?? issue.mechanism
+  // An alert names its part in the robot code's own words: "Flywheel Follower Disconnected".
+  const about = (issue.about ?? '').toLowerCase()
+  const named = (name: string) => about.includes(name.toLowerCase())
+  if (profile?.cameras.some((c) => named(c.name))) return 'Vision'
+  const part = profile?.motorGroups.find((g) => named(g.name) || g.motors.some((m) => named(m.name)))
+  if (part) return joined(part.name, look) ?? part.name
+  return FAMILY[family(issue.rule)] ?? 'Code'
 }
 
 /** The words with {name} and {evidence label} filled in; a label that log's finding lacks leaves the check's own title. */
@@ -154,32 +175,45 @@ function missingLog({ board, schedule, now, session }: PitInput): string | null 
   const played = schedule.filter((m) => startedAt(m, schedule, now) !== null).at(-1)
   if (!played) return null
   const at = startedAt(played, schedule, now)!
-  const last = session.matches.at(-1)
+  const last = lastOnField(session)
   // A log is dated by when its match began on the robot's clock, which can be a little before the schedule's own.
   const in_ = (last?.playedAt ?? -Infinity) > at - 10 * 60e3 || (played.level === 'qm' && (board.tl.last?.qual ?? -1) >= played.number)
   return in_ ? null : played.level === 'qm' ? `Q${played.number}` : 'the last match'
 }
 
 /**
- * The battery for the next match: the one a person chose, else the one rested longest that never fell far below a healthy
- * battery. A battery with a bad match is never suggested, and a chosen one is said to be bad, never swapped for another.
+ * The battery for the next match: the one a person chose, else the one rested longest that neither browned out nor fell far
+ * below a healthy battery. A bad one is never suggested, and a chosen one is said to be bad, never swapped for another.
  */
 function batteryFor({ session, battery, typedBatteries }: PitInput): PitBattery {
   const { rows } = batteryTable(session.matches, typedBatteries)
-  const lastUsed = (r: (typeof rows)[number]) => Math.max(...r.matches.map((m) => m.summary.playedAt ?? -Infinity))
+  // A pit run uses a battery too.
+  const lastUsed = new Map(batteryTable([...session.matches, ...(session.pitRuns ?? [])], typedBatteries).rows.map((r) => [r.battery, Math.max(...r.matches.map((m) => m.summary.playedAt ?? -Infinity))]))
+  const inRobot = [...lastUsed].sort((a, b) => b[1] - a[1])[0]?.[0]
+  const brownedOut = (r: BatteryRow) => r.matches.filter((m) => m.summary.rules['power/brownout']?.status === 'fired').at(-1)
+  const rested = rows.filter((r) => r.pastCount === 0 && !brownedOut(r) && r.battery !== inRobot).sort((a, b) => lastUsed.get(a.battery)! - lastUsed.get(b.battery)!)[0]
   const picked = battery?.trim() || null
-  const inRobot = [...rows].sort((a, b) => lastUsed(b) - lastUsed(a))[0]
-  const rested = [...rows].filter((r) => r.pastCount === 0 && r !== inRobot).sort((a, b) => lastUsed(a) - lastUsed(b))[0]
   const row = picked ? rows.find((r) => r.battery === picked) : rested
-  if (!row) return picked ? { name: picked, state: 'noData', line: 'No match on record', chosen: true } : { name: null, state: 'noData', line: rows.length ? 'No rested battery on record' : 'No battery names in the logs', chosen: false }
-  const when = `Last played ${row.matches.at(-1)!.label}. Check its charge.`
-  if (row.pastCount) return { name: row.battery, state: 'check', line: `Fell ${row.worst!.volts!.toFixed(1)} V low in ${row.worst!.label}`, chosen: !!picked }
-  return { name: row.battery, state: row.measured ? 'ok' : 'noData', line: when, chosen: !!picked }
+  if (!row) return picked ? { name: picked, state: 'noData', line: 'No match on record', chosen: true } : { name: null, state: 'noData', line: rows.length ? 'None rested with a clean record' : 'No battery names in the logs', chosen: false }
+  const is = (state: PitBattery['state'], line: string): PitBattery => ({ name: row.battery, state, line, chosen: !!picked })
+  if (row.pastCount) return is('check', `Fell ${row.worst!.volts!.toFixed(1)} V low in ${row.worst!.label}`)
+  const bad = brownedOut(row)
+  if (bad) return is('check', `Browned out in ${bad.label}`)
+  // Judged over all the charge it gave, every time; else its record says nothing either way.
+  const judged = row.matches.every((m) => m.volts !== null && !m.partly)
+  return is(judged ? 'ok' : 'noData', `Last played ${row.matches.at(-1)!.label}. Check its charge.`)
 }
 
-function camerasOf(profile: RobotProfile | undefined, issues: BoardIssue[], lastIndex: number, last: string | null): PitState['cameras'] {
-  return (profile?.cameras ?? []).map((c) => {
-    const out = issues.some((i) => (i.about ?? '').includes(c.name) && i.firedIn.includes(lastIndex))
-    return { name: c.name.replaceAll('_', ' '), line: last === null ? 'no log yet' : out ? `dropped out in ${last}` : `no drop-outs in ${last}` }
-  })
+/** Each camera in the last match, from that log's own checks, whatever the Board or the look did with the finding. */
+function camerasOf(profile: RobotProfile | undefined, m: MatchSummary | undefined, last: string | null): PitState['cameras'] {
+  const line = (name: string): string => {
+    if (!m) return 'no log yet'
+    const check = m.rules['vision/stale']
+    const stale = check?.findings.find((f) => f.about === name && f.severity !== 'info')
+    if (Number(stale?.evidence['dropouts during the match']) > 0) return `dropped out in ${last}`
+    if (stale) return `stale ${stale.evidence['stale share of the match (%)'] ?? 'part'} % of ${last}`
+    if (m.rules['alerts/passthrough']?.findings.some((f) => f.severity !== 'info' && f.about?.includes(name))) return `raised an alert in ${last}`
+    return !check || check.status === 'not checked' ? `not checked in ${last}` : `no problem in ${last}`
+  }
+  return (profile?.cameras ?? []).map((c) => ({ name: c.name.replaceAll('_', ' '), line: line(c.name) }))
 }

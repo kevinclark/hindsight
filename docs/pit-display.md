@@ -12,7 +12,8 @@ It shows what the last match's log showed, so pull each log when the robot is ba
 | – RUN ROBOT CHECK | nothing to fix from the last match; run Robot check before you queue |
 | – NO MATCH LOG YET | no match log from today |
 
-A small ▲ tile with a match number is a red still open on the Board from that match. To clear a card, change it on the
+A small ▲ tile with a match number is a red still open on the Board from that match ("later": it was deferred). A gray – tile is a part the last log
+couldn't check. To clear a card, change it on the
 Board (Session › Board): "Check next match" turns it to FIXED? CHECK, and closing it takes it off.
 
 ## Try it without a robot

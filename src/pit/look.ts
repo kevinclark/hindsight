@@ -84,9 +84,9 @@ export const LOOK = {
     'power/brownout': { state: 'check', say: 'Browned out {brownout onsets} times', do: 'Load-test the battery before reusing it.' },
     'power/battery-collapse': { state: 'check', say: 'Battery fell far below a healthy one', do: 'Capacity-test it before reusing it.' },
     'power/limit-not-applied': { state: 'hide' },
-    'vision/stale': { state: 'software', say: '{name} camera dropped out', do: 'Check its cable, power and coprocessor.' },
+    'vision/stale': { state: 'software', say: '{name} camera lost its picture', do: 'Check its cable and power, then PhotonVision.' },
     'alerts/passthrough': { state: 'fault', say: '{name}' },
-    'alerts/passthrough · Camera': { state: 'software', say: '{name}', do: 'Check its cable, power and coprocessor.' },
+    'alerts/passthrough · Camera': { state: 'software', say: '{name}', do: 'Check its cable and power, then PhotonVision.' },
     'auto/none-at-enable': { state: 'check', say: 'No auto was chosen', do: 'Pick the auto on the dashboard.' },
     'auto/early-disable': { state: 'check', say: 'Robot was disabled during auto', do: 'Ask the drive team what happened.' },
   } as Record<string, Words>,
@@ -122,7 +122,10 @@ export function lookFrom(text: string): Look {
   let over: unknown
   try { over = JSON.parse(text) } catch (e) { throw new Error(`Not finished yet: ${e instanceof Error ? e.message : e}`) }
   const look = mergeLook(LOOK, over)
+  for (const a of look.areas) if (!isObject(a) || typeof a.name !== 'string' || !Array.isArray(a.parts) || a.parts.some((p: unknown) => typeof p !== 'string')) throw new Error('look.areas: each one needs a "name" and a list of "parts"')
+  for (const [rule, w] of Object.entries(look.checks)) for (const k of ['say', 'do', 'area'] as const) if (isObject(w) && w[k] !== undefined && typeof w[k] !== 'string') throw new Error(`look.checks["${rule}"].${k} should be words in quotes`)
   for (const [rule, w] of Object.entries(look.checks)) if (!isObject(w) || !STATES.includes(w.state)) throw new Error(`look.checks["${rule}"].state should be one of ${STATES.join(', ')}`)
+  if (look.layout.areas.some((r: unknown) => typeof r !== 'string')) throw new Error('look.layout.areas: each row is words in quotes')
   const rows = look.layout.areas.map((r) => String(r).trim().split(/\s+/))
   if (new Set(rows.map((r) => r.length)).size !== 1) throw new Error('look.layout.areas: every row needs the same number of words')
   for (const must of ['banner', 'cards']) if (!rows.flat().includes(must)) throw new Error(`look.layout.areas needs "${must}": without it a problem would not show`)

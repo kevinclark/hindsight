@@ -15,14 +15,16 @@
   /** A panel the layout doesn't name is left out. */
   const placed = $derived(new Set(look.layout.areas.flatMap((r) => r.trim().split(/\s+/))))
   const clock = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
-  const minutes = (ms: number) => Math.max(0, Math.round((ms - pit.now) / 60e3))
+  const minutes = (ms: number) => Math.round((ms - pit.now) / 60e3)
   const span = (min: number) => (min < 100 ? `${min} min` : `${Math.round(min / 60)} h`)
   /** What the pit is racing: the queue while it is still ahead, else the start. */
+  /** Nexus has called it: that replaces any estimate (ADR 12). */
+  const called = $derived(pit.next?.status && pit.next.status !== 'Queuing soon' ? pit.next.status : null)
   const target = $derived.by(() => {
     const n = pit.next
-    if (!n) return null
+    if (!n || called) return null
     if (n.queueAt !== null && n.queueAt > pit.now) return { word: 'Queue', at: n.queueAt }
-    return n.startsAt === null ? null : { word: 'Starts', at: n.startsAt }
+    return n.startsAt === null || minutes(n.startsAt) <= 0 ? null : { word: 'Starts', at: n.startsAt }
   })
   const countdown = $derived(!!target && look.countdownMinutes > 0 && minutes(target.at) <= look.countdownMinutes)
   const shown = $derived(pit.cards.slice(0, look.layout.maxCards))
@@ -36,7 +38,7 @@
   let scale = $state(1)
   $effect(() => {
     const fit = () => { scale = Math.min(frame.clientWidth / 1920, frame.clientHeight / Math.max(1080, stage.offsetHeight)) }
-    const watch = new ResizeObserver(fit)
+    const watch = new (frame.ownerDocument.defaultView ?? window).ResizeObserver(fit) // the pit window's own: this page's can sleep
     watch.observe(frame); watch.observe(stage)
     fit()
     return () => watch.disconnect()
@@ -56,7 +58,7 @@
     style:gap="{look.layout.gap}px" style:grid-template-areas={look.layout.areas.map((r) => `"${r}"`).join(' ')} style:grid-template-columns={look.layout.columns} style:grid-template-rows={look.layout.rows}>
     <div class="banner" style:grid-area="banner" style:background={banner.fill} style:color={banner.text}>
       <b style:font-size="{look.size.banner}px">{w.banner[pit.banner]}</b>
-      <span style:font-size="{look.size.bannerSide}px"><strong>{#if pit.next}{pit.next.label}{#if target}{' '}{target.word === 'Queue' ? 'queues' : ''} in {span(minutes(target.at))}{/if}{:else}No next match{/if}</strong><br>{pit.replay ? 'REPLAY · ' : ''}{showing}</span>
+      <span style:font-size="{look.size.bannerSide}px"><strong>{#if pit.next}{pit.next.label}{#if target}{' '}{target.word === 'Queue' ? 'queues' : ''} in {span(minutes(target.at))}{:else if called}: {called.toLowerCase()}{:else if pit.next.startsAt} is due{/if}{:else}No next match{/if}</strong><br>{pit.replay ? 'REPLAY · ' : ''}{showing}</span>
     </div>
 
     {#if placed.has('match')}<div class="panel" style:grid-area="match" style:background={c.panel}>
@@ -64,7 +66,7 @@
       <div class="big" style:font-size="{look.size.matchName}px">{countdown ? `${minutes(target!.at)} min` : pit.next?.label ?? '–'}</div>
       {#if pit.next?.queueAt}<div style:font-size="{look.size.matchTime}px"><b>Queue {clock(pit.next.queueAt)}</b></div>{/if}
       {#if pit.next?.startsAt}<div style:font-size="{pit.next.queueAt ? look.size.small : look.size.matchTime}px"><b>Starts {clock(pit.next.startsAt)}</b></div>{/if}
-      {#if pit.next?.status}<div style:font-size="{look.size.small}px" style:color={c.quietText}>{pit.next.status}</div>{/if}
+      {#if called}<div style:font-size="{look.size.small}px" ><b>{called}</b></div>{/if}
     </div>{/if}
 
     {#if placed.has('battery')}<div class="panel edged" style:grid-area="battery" style:background={c.panel} style:border-color={c[pit.battery.state].edge}>
@@ -79,9 +81,9 @@
     </div>{/if}
 
     <div class="cards" style:grid-area="cards" style:color={c.cardText}>
-      {#each shown as card (card.key)}
+      {#each shown as card (card.area)}
         <div class="card edged" data-card={card.state} style:background={c[card.state].fill} style:border-color={c[card.state].edge}>
-          <div class="row"><span><b style:font-size="{look.size.cardName}px">{card.area}</b><span class="from" style:font-size="{look.size.small}px" style:color={c.cardQuietText}>{card.from}</span></span><b class="state" style:font-size="{look.size.cardState}px" style:color={c[card.state].word}>{w[card.state]}</b></div>
+          <div class="row"><span><b style:font-size="{look.size.cardName}px">{card.area}</b><span class="from" style:font-size="{look.size.small}px" style:color={c.cardQuietText}>{card.from}{card.more ? ` · +${card.more} more here` : ''}</span></span><b class="state" style:font-size="{look.size.cardState}px" style:color={c[card.state].word}>{w[card.state]}</b></div>
           <div class="say" style:font-size="{look.size.cardSay}px">{card.say}</div>
           {#if card.do}<div class="do" style:font-size="{look.size.cardDo}px" style:color={c.cardQuietText}>→ {card.do}</div>{/if}
         </div>

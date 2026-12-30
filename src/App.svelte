@@ -898,7 +898,7 @@
 <div hidden={mode !== 'snapshot'} class:screen-only={reportable}><SnapshotView /></div>
 <div hidden={mode !== 'profile'} class:screen-only={reportable}><ProfileBuilder bind:this={profileBuilder} /></div>
 <div hidden={mode !== 'powermap'} class:screen-only={reportable}><PowerMap /></div>
-<div hidden={mode !== 'pit'} class:screen-only={reportable}><PitTool {sessions} {history} signal={todaySig} onLoadToday={() => loadToday()} onLoadLatest={loadLatestEvent} /></div>
+<div hidden={mode !== 'pit'} class:screen-only={reportable}><PitTool active={mode === 'pit'} {sessions} {history} signal={todaySig} onLoadToday={() => loadToday()} onLoadLatest={loadLatestEvent} /></div>
 {/if}
 <div hidden={mode !== 'now'} class:screen-only={reportable}>
   <NowView {sessions} {history} {marks} signal={todaySig} openLogs={analyses.length} onGo={goPlace} onBoard={showBoard} onOpenLog={openFromSession} onOpenLogs={openInSession} onAdded={() => loadToday()} />
