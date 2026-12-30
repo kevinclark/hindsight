@@ -61,7 +61,7 @@ export const ONCHECKS: OncheckLine[] = [
  */
 export const ON_RUN_CHECKS: OncheckLine[] = [
   // Foresight's graded line first, so it is on screen on a phone without scrolling past the by-eye lines.
-  { section: 'On checks', line: 'Motors on one shaft turn together', rules: ['mech/pair-decoupled'], note: 'Foresight\'s line, not on the team\'s list: each coupled pair (the kicker\'s two motors) within 4 % of each other on every enabled run since the robot code started; amber, never NO-GO, until it has caught a fault outside the logs it was set on' },
+  { section: 'On checks', line: 'Motors on one shaft turn together', rules: ['mech/pair-decoupled'], note: 'Foresight\'s line, not on the team\'s list: each coupled pair (the kicker\'s two motors) within 4 % of each other on every enabled run since the robot code started; red (NO-GO) when a pair runs 0.5 s or more apart, even if it ran together again later. After a repair, Connect again and run it once more' },
   { section: 'On checks', line: 'Swerve steers and drives straight', byEye: true },
   { section: 'On checks', line: 'Intake deploys', byEye: true },
   { section: 'On checks', line: 'Hopper walls actuate', byEye: true },

@@ -7,7 +7,7 @@ import { openWpilog, readNumbers } from '../src/readers/wpilog.ts'
 import { KEEP_SECONDS, RecordStore } from '../src/foresight/records.ts'
 import type { ForesightResult } from '../src/foresight/engine.ts'
 import { replayLive } from '../src/foresight/replay.ts'
-import { allItems } from '../src/foresight/verdict.ts'
+import { allItems, verdictFor } from '../src/foresight/verdict.ts'
 import { markOnchecks, markOnRun } from '../src/foresight/onchecks.ts'
 import { practiceChecklist, uncoveredItems } from '../src/foresight/checklists.ts'
 import { writeWpilog, type FixtureEntry } from './helpers/fixture-format.ts'
@@ -125,6 +125,10 @@ describe('Foresight grades the on-check run while the robot is enabled', () => {
     expect(r?.state === 'checked' && r.report.skipped.find((s) => s.rule === 'mech/pair-decoupled')?.reason).toBe('the robot was never enabled')
     // Not run yet is said on its line; it never holds the rest of the check back.
     expect(r?.state === 'checked' && r.verdict.blind.map((s) => s.rule)).not.toContain('mech/pair-decoupled')
+  })
+  it('an on-check rule that crashed does hold the verdict back', () => {
+    const report = { findings: [], skipped: [], crashed: [{ rule: 'mech/pair-decoupled', reason: 'test crash' }] } as unknown as Parameters<typeof verdictFor>[0]
+    expect(verdictFor(report).verdict).toBe('NOT CHECKED')
   })
 })
 
