@@ -23,6 +23,8 @@ export interface Words {
 export const LOOK = {
   colors: {
     background: '#0d1014', panel: '#181d24', text: '#ffffff', quietText: '#c9cfd8',
+    /** On the cards and tiles, which have fills of their own. */
+    cardText: '#ffffff', cardQuietText: '#c9cfd8',
     /** `edge`: the bar. `word`: the icon and state word. `fill`: behind them. */
     fault: { edge: '#ff5a4d', word: '#ffa79f', fill: '#5a1512' },
     check: { edge: '#ffb02e', word: '#ffb02e', fill: '#4a3208' },

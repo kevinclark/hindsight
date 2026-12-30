@@ -78,19 +78,19 @@
       {#each pit.cameras as cam (cam.name)}<div>{cam.name}: {cam.line}</div>{:else}<div>None in the robot profile</div>{/each}
     </div>{/if}
 
-    <div class="cards" style:grid-area="cards">
+    <div class="cards" style:grid-area="cards" style:color={c.cardText}>
       {#each shown as card (card.key)}
         <div class="card edged" data-card={card.state} style:background={c[card.state].fill} style:border-color={c[card.state].edge}>
-          <div class="row"><span><b style:font-size="{look.size.cardName}px">{card.area}</b><span class="from" style:font-size="{look.size.small}px" style:color={c.quietText}>{card.from}</span></span><b class="state" style:font-size="{look.size.cardState}px" style:color={c[card.state].word}>{w[card.state]}</b></div>
+          <div class="row"><span><b style:font-size="{look.size.cardName}px">{card.area}</b><span class="from" style:font-size="{look.size.small}px" style:color={c.cardQuietText}>{card.from}</span></span><b class="state" style:font-size="{look.size.cardState}px" style:color={c[card.state].word}>{w[card.state]}</b></div>
           <div class="say" style:font-size="{look.size.cardSay}px">{card.say}</div>
-          {#if card.do}<div class="do" style:font-size="{look.size.cardDo}px" style:color={c.quietText}>→ {card.do}</div>{/if}
+          {#if card.do}<div class="do" style:font-size="{look.size.cardDo}px" style:color={c.cardQuietText}>→ {card.do}</div>{/if}
         </div>
       {/each}
       {#if rest.length}<div class="panel" style:background={c[rest[0].state].fill} style:font-size="{look.size.small}px"><b>+ {rest.length} more:</b> {rest.map((r) => `${r.area} ${w[r.state].split(' ')[0]}`).join(', ')}</div>{/if}
       {#if !pit.cards.length && pit.last}<div class="panel" style:background={c.ok.fill} style:font-size="{look.size.cardSay}px">Nothing to fix from {pit.last}</div>{/if}
     </div>
 
-    {#if placed.has('tiles')}<div class="tiles" style:grid-area="tiles" style:grid-template-columns="repeat({look.layout.tilesAcross}, 1fr)" style:font-size="{look.size.tile}px">
+    {#if placed.has('tiles')}<div class="tiles" style:grid-area="tiles" style:color={c.cardText} style:grid-template-columns="repeat({look.layout.tilesAcross}, 1fr)" style:font-size="{look.size.tile}px">
       {#each pit.tiles as t (t.area)}<div class="tile edged" data-tile={t.state} style:background={c[t.state].fill} style:border-color={c[t.state].edge}><span class="one-line">{t.area}</span><b style:color={c[t.state].word}>{w[t.state]}{t.from ? ` ${t.from}` : ''}</b></div>{/each}
     </div>{/if}
 
