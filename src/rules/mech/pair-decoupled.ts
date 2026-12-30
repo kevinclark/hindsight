@@ -19,6 +19,7 @@
  * 12.5 s).
  * Why: 2026: a kicker leader came free of its roller in a match. A pit run before the next match showed it (1.2 and 1.4 s
  * apart, the leader carrying 18 % of the pair's current), and nothing flagged it, so the next match played with it.
+ * An error, not a warning: a motor has come off and a pit crew can fix it before the next match.
  */
 import { median, plural, round, rule, secs } from '../rule.ts'
 import { CTRE_FOLLOWER_API } from '../sources.ts'
@@ -35,7 +36,7 @@ const TOGETHER_AGAIN_SECONDS = 1 // running together this long after the last st
 export default rule({
   id: 'mech/pair-decoupled',
   title: 'Motors on one shaft came apart',
-  severity: 'warning',
+  severity: 'error',
   judges: 'fault',
   who: ['pit'],
   needsEnabled: true,

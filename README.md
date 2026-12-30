@@ -260,6 +260,8 @@ settings**: it tells students what to set and which line to change, and they do 
   5 A over the limit, the longest burst (≤ 0.2 s is the limiter catching up), and time at the limit. Plus a what-if
   for one group's supply limit (the Power tab's model, with its error), the robot current budget on the weakest
   fleet battery, and the hard-stop zeroing check.
+- **Pit display** (Tools menu, top of the page): a second window for a monitor in the pit, readable from a few metres: what to fix, the next match, the next battery.
+  It can replay a past event, and its colours, words and layout are one file to edit (`docs/pit-display.md`).
 - **Limits wizard** (Tools menu, top of the page): a supply-limit sweep the students run with the robot. Pick the mechanism, then
   for each limit: set it in Phoenix Tuner X, run 3 spin-ups from standstill, drop the log in. It measures each run,
   checks the limit took effect on every motor, flags runs that can't be compared, and recommends the limit at the knee,
@@ -371,7 +373,9 @@ commit, reseat a controller).
   is NO-GO at once). A robot already on for 30 s gets a full verdict at once.
 - **On checks:** while the robot is enabled (the pit on-check: each mechanism driven by hand) Foresight grades the
   `onCheck` rules over every enabled run since the code started, shown under "On checks" (checklist section 8) and
-  never GO; today `mech/pair-decoupled` (two motors on one shaft more than 4 % apart for 0.5 s). The last grade stays
+  never GO; today `mech/pair-decoupled` (two motors on one shaft more than 4 % apart for 0.5 s: red). The verdict reads NO-GO once the robot is disabled and
+  the checks have run again; Connect starts over, so after a repair connect again and run it once more. A run that hasn't
+  happened yet reads "not checked" on its line and doesn't hold the rest of the check back. The last grade stays
   on the page when the robot is powered off mid-run.
 - **Battery:** `power/rest-voltage` is context in Foresight, never NO-GO: pit checks run on a practice battery and a
   fresh one goes in at the queue, after the last moment Foresight can see the robot.
@@ -385,7 +389,8 @@ commit, reseat a controller).
   alliance (they reset on the field).
 - **Wanted checks** (`src/rules/wanted.ts`) fold away under the checklist as grey context: problems no check can
   see yet, never a finding and never in the verdict. One whose covering check could run drops off the list.
-- **Red is earned:** every check is amber until `scripts/foresight-backtest.ts` finds no false reds on field logs;
+- **Red is earned:** every check is amber until `scripts/foresight-backtest.ts` finds no false reds on field logs
+  (an on-check rule: the on-check backtest on pit runs);
   the screen says how many logs each red was proven on (`src/foresight/proven.ts`, `docs/measurements.md`).
 - **Download for Claude** (under Readings) saves the counts, clock, verdict and which signals never came.
 

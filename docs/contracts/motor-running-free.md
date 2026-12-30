@@ -35,10 +35,11 @@ Terms used below:
 ## Obligations
 
 ### Compatibility
-- **RF-01** The descriptor has `id: 'mech/motor-running-free'`, `severity: 'warning'`, `judges: 'fault'`, `who:
+- **RF-01** The descriptor has `id: 'mech/motor-running-free'`, `severity: 'error'`, `judges: 'fault'`, `who:
   ['pit']`, `forEach: 'motorGroup'`, and cause ids `belt-off`, `loose`, `broken` in that order; a finding's key is
   `mech/motor-running-free · <group>`. Why: saved session summaries, the issue board and known issues match on the id
-  and the key; a fault is kept however short the run (ADR 8). Kind: compatibility.
+  and the key; a fault is kept however short the run (ADR 8). An error since 2026-12-30: a motor came off its
+  drive and the pit can fix it before the next match (4 fires in the logs held, all real). Kind: compatibility.
 
 ### Behaviour: when it fires
 - **RF-02** It fires when one motor's longest stretch is 2 s or more (counted in whole 20 ms moments: 100 fire, 99

@@ -6,7 +6,7 @@
  * The verdict screen says how many logs each check was proven on.
  *
  * Edit this table only from a backtest run, and record the run in docs/measurements.md ("Foresight backtest").
- * The proof covers a robot sitting disabled before any enable. Rest voltage is context in Foresight, never red, whatever
+ * The proof covers a robot sitting disabled before any enable (an on-check rule: its enabled pit run). Rest voltage is context in Foresight, never red, whatever
  * its proof here (engine.ts CONTEXT_RULES: pit checks run on a practice battery).
  * Not here: foresight/camera-sees-tag (a step for a person, grey, never a verdict),
  * alerts/passthrough (one false red: another team's always-on "limelight name is invalid" alert),
@@ -24,6 +24,8 @@ export interface Proof {
   ourFires: number
   /** Where those logs came from, in a few words. */
   base: string
+  /** What the logs are, when not match logs ("pit run"). */
+  of?: string
   /** When the backtest ran (YYYY-MM-DD). */
   date: string
 }
@@ -36,6 +38,9 @@ export const PROVEN: Record<string, Proof> = {
   'power/rest-voltage': { logs: 9, fires: 1, ourFires: 1, base: `${OURS} + 6 logs of 5 other teams, 2024–26`, date: RUN },
   // Fired twice (one 2026 match of ours and one other team's 2026 public log), both really running uncommitted code; the 2026 one is ours.
   'build/dirty': { logs: 6, fires: 2, ourFires: 1, base: `${OURS} + 3 other teams' AdvantageKit logs`, date: RUN },
+  // The on-check rule: judged on pit runs, the robot enabled (scripts/foresight-oncheck-backtest.ts). Fired on the two with a
+  // kicker motor come free, quiet on the 13 others that ran the kicker.
+  'mech/pair-decoupled': { logs: 15, fires: 2, ourFires: 2, of: 'pit run', base: OURS, date: '2026-12-30' },
   // No false reds, but never fired on our logs, so amber until one does (then set ourFires from that run).
   'can/device-dropout': { logs: 3, fires: 0, ourFires: 0, base: OURS, date: RUN },
   'foresight/controllers': { logs: 3, fires: 0, ourFires: 0, base: OURS, date: RUN },

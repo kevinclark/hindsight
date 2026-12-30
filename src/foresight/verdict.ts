@@ -3,7 +3,7 @@
  *
  * Every check is amber unless the backtest earned it red (proven.ts): red means "this will likely cost the match, and
  * you can fix it before the robot goes on the field". NO-GO when anything is red. NOT CHECKED when a check that can go red could not read
- * its signal, since its silence would otherwise read as green. Context (info) stays grey and never moves the verdict.
+ * its signal, since its silence would otherwise read as green (not an on-check rule: its line says the run hasn't happened). Context (info) stays grey and never moves the verdict.
  * A finding another finding explains (src/rules/links.ts) sits under it, not as an item of its own, when what explains
  * it is at least as serious here: one problem, one item. Nothing is dropped: allItems() still lists it.
  */
@@ -11,6 +11,7 @@ import type { Report, SkippedRule } from '../rules/index.ts'
 import type { Finding } from '../rules/types.ts'
 import { earnsRed, PROVEN, type Proof } from './proven.ts'
 import { explainerOf } from '../report/finding-tree.ts'
+import { ruleById } from '../rules/index.ts'
 
 export type Level = 'red' | 'amber' | 'grey'
 
@@ -45,7 +46,7 @@ const RANK: Record<Level, number> = { red: 0, amber: 1, grey: 2 }
 export function proofText(rule: string, proven: Record<string, Proof> = PROVEN): string {
   const p = proven[rule]
   if (!p) return 'amber until a backtest on field logs shows no false reds'
-  const logs = `${p.logs} match log${p.logs === 1 ? '' : 's'}`
+  const logs = `${p.logs} ${p.of ?? 'match log'}${p.logs === 1 ? '' : 's'}`
   if (!earnsRed(p)) return `amber until it catches a real fault on one of our logs (no false reds on ${logs}; ${p.base}, ${p.date})`
   return `proven on ${logs}, fired on ${p.fires}, all real (${p.base}, ${p.date})`
 }
@@ -75,7 +76,8 @@ export function verdictFor(report: Report, proven: Record<string, Proof> = PROVE
   const items = all.filter((item) => !parents.get(item))
   const reds = items.filter((i) => i.level === 'red')
   const ambers = items.filter((i) => i.level === 'amber')
-  const blind = [...report.skipped.filter((s) => !s.reason.startsWith('partly')), ...report.crashed].filter((s) => earnsRed(proven[s.rule]) && !context.has(s.rule))
+  // An on-check rule needs the mechanism driven, so before that run it leaves the verdict alone; its line says not checked. One that crashed still counts.
+  const blind = [...report.skipped.filter((s) => !s.reason.startsWith('partly') && !ruleById(s.rule)?.onCheck), ...report.crashed].filter((s) => earnsRed(proven[s.rule]) && !context.has(s.rule))
   const base = { items, notChecked: report.skipped, crashed: report.crashed, blind }
   if (reds.length) return { ...base, verdict: 'NO-GO', reason: `${reds.length} to fix before the robot goes on the field` }
   if (blind.length) return { ...base, verdict: 'NOT CHECKED', reason: `could not check ${blind.map((s) => `${s.rule} (${s.reason})`).join('; ')}` }

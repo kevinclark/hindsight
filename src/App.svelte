@@ -27,6 +27,7 @@
   import SnapshotView from './ui/SnapshotView.svelte'
   import ForesightView from './ui/ForesightView.svelte'
   import NowView from './ui/NowView.svelte'
+  import PitTool from './ui/PitTool.svelte'
   import UpdateChip from './ui/UpdateChip.svelte'
   import { todaySignal } from './ui/today-signal.svelte.ts'
   import type { Place } from './now/now.ts'
@@ -94,7 +95,7 @@
   let tab = $state<'match' | 'power' | 'devices' | 'limits' | 'logging'>('match')
   // Now (what to do at this moment: the screen the app opens on, ADR 10); review match logs, a whole session of them, the
   // limits wizard, or a robot snapshot (device settings and faults).
-  let mode = $state<'now' | 'review' | 'session' | 'wizard' | 'snapshot' | 'profile' | 'foresight' | 'library' | 'powermap'>('now')
+  let mode = $state<'now' | 'review' | 'session' | 'wizard' | 'snapshot' | 'profile' | 'foresight' | 'library' | 'powermap' | 'pit'>('now')
   // Whether today is an event day by the outside signals (The Blue Alliance, the library), and the clock: read once, shared by Now and Foresight.
   const todaySig = todaySignal()
   // Robot profiles kept in this browser (built in the Robot profile mode), offered beside the built-in ones.
@@ -118,6 +119,7 @@
     ...(hub() || readOnly ? [{ id: 'library', label: 'Library' } as const] : []),
   ] as const
   const TOOLS = [
+    { id: 'pit', label: 'Pit display', hint: 'what to fix and what\'s next, for a monitor in the pit' },
     { id: 'wizard', label: 'Limits wizard', hint: 'measure a supply current limit with the robot' },
     { id: 'snapshot', label: 'Robot snapshot', hint: 'read a snapshot.json from the robot' },
     { id: 'profile', label: 'Robot profile', hint: 'draft a robot profile from logs' },
@@ -896,6 +898,7 @@
 <div hidden={mode !== 'snapshot'} class:screen-only={reportable}><SnapshotView /></div>
 <div hidden={mode !== 'profile'} class:screen-only={reportable}><ProfileBuilder bind:this={profileBuilder} /></div>
 <div hidden={mode !== 'powermap'} class:screen-only={reportable}><PowerMap /></div>
+<div hidden={mode !== 'pit'} class:screen-only={reportable}><PitTool active={mode === 'pit'} {sessions} {history} signal={todaySig} onLoadToday={() => loadToday()} onLoadLatest={loadLatestEvent} /></div>
 {/if}
 <div hidden={mode !== 'now'} class:screen-only={reportable}>
   <NowView {sessions} {history} {marks} signal={todaySig} openLogs={analyses.length} onGo={goPlace} onBoard={showBoard} onOpenLog={openFromSession} onOpenLogs={openInSession} onAdded={() => loadToday()} />
