@@ -54,7 +54,7 @@ describe('mech/pair-decoupled', () => {
   it('fires on a stretch of 0.5 s or more apart, names the motor that ran free, and dates it at the stretch', () => {
     const f = decoupled(kickerLog(leaderFast(30.5, 1.2), bursts, (t) => (t >= 30.5 && t < 31.7 ? 1 : 5), (t) => (t >= 30.5 && t < 31.7 ? 4.5 : 5)))
     expect(f?.about).toBe('Kicker')
-    expect(f?.severity).toBe('warning')
+    expect(f?.severity).toBe('error')
     expect(f?.time).toBeCloseTo(30.5, 1)
     expect(f?.evidence['longest stretch apart (s)']).toBeCloseTo(1.2, 1)
     expect(f?.evidence['ran free']).toBe('Kicker leader')

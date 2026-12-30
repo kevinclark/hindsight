@@ -39,7 +39,7 @@ interface Stretch { motor: number; first: number; last: number }
 export default rule({
   id: 'mech/motor-running-free',
   title: 'A motor ran free of its mechanism',
-  severity: 'warning',
+  severity: 'error',
   judges: 'fault',
   who: ['pit'],
   meaning: 'One motor turned faster than its partners while drawing far less current, so it was no longer driving the mechanism. The others carried the load alone.',

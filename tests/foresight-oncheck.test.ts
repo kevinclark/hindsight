@@ -75,11 +75,12 @@ describe('Foresight grades the on-check run while the robot is enabled', () => {
   const run = pitRun({ to: 140, enables: [[20, null]], bursts: [[30, 33], [45, 48]], apart: [30.5, 31.7] })
   const results = replay(run, 140)
 
-  it('shows the pair amber during the first kicker burst, the robot still enabled, and never reads GO', () => {
+  it('shows the pair red during the first kicker burst, the robot still enabled, and never reads GO', () => {
     expect(pairItem(results.get(31))).toBeUndefined() // 0.5 s apart so far: not yet
     const during = results.get(32)
     expect(during?.state).toBe('enabled')
-    expect(pairItem(during)?.level).toBe('amber')
+    expect(pairItem(during)?.level).toBe('red')
+    expect(during?.onchecks?.verdict.verdict).toBe('NO-GO')
     expect(pairItem(during)?.finding.title).toMatch(/Kicker leader and Kicker follower ran more than 4 % apart for 1\.2 s/)
     for (const [now, r] of results) {
       if (now > 20) expect(r.state).not.toBe('checked') // enabled from 20 s on: only the on checks
@@ -103,17 +104,18 @@ describe('Foresight grades the on-check run while the robot is enabled', () => {
     expect(r?.onchecks?.verdict.items.filter((i) => i.level !== 'grey')).toEqual([])
   })
 
-  it('once disabled and checked, the pair finding joins the verdict as amber', () => {
+  it('once disabled and checked, the pair finding makes the verdict NO-GO', () => {
     const after = replay(pitRun({ to: 120, enables: [[20, 50]], bursts: [[30, 33]], apart: [30.5, 31.7] }), 120)
     const r = after.get(120)
     expect(r?.state).toBe('checked')
     if (r?.state !== 'checked') return
     const item = allItems(r.verdict).find((i) => i.finding.rule === 'mech/pair-decoupled')
-    expect(item?.level).toBe('amber')
+    expect(item?.level).toBe('red')
+    expect(r.verdict.verdict).toBe('NO-GO')
     // The practice list never reads "Ready to drive" over it, and names it by its On checks line.
     const practice = practiceChecklist(markOnchecks(r), uncoveredItems(r.verdict))
     expect(practice.ready).toBe(false)
-    expect(practice.items.find((i) => i.line.detail === item?.finding.title)).toMatchObject({ group: 'On checks', line: { line: 'Motors on one shaft turn together', state: 'amber' } })
+    expect(practice.items.find((i) => i.line.detail === item?.finding.title)).toMatchObject({ group: 'On checks', line: { line: 'Motors on one shaft turn together', state: 'red' } })
   })
 
   it('before any enable the on checks find nothing and the pair rule is listed as not checked', () => {
@@ -121,15 +123,17 @@ describe('Foresight grades the on-check run while the robot is enabled', () => {
     expect(r?.onchecks.verdict.items).toEqual([])
     expect(r?.onchecks.report.skipped.find((s) => s.rule === 'mech/pair-decoupled')?.reason).toBe('the robot was never enabled')
     expect(r?.state === 'checked' && r.report.skipped.find((s) => s.rule === 'mech/pair-decoupled')?.reason).toBe('the robot was never enabled')
+    // Not run yet is said on its line; it never holds the rest of the check back.
+    expect(r?.state === 'checked' && r.verdict.blind.map((s) => s.rule)).not.toContain('mech/pair-decoupled')
   })
 })
 
 describe('the On checks lines (checklist section 8)', () => {
   const line = (r: ForesightResult | undefined) => markOnRun(r?.onchecks ?? null).find((l) => l.rules?.includes('mech/pair-decoupled'))
-  it('mark the pair line amber during the run, saying it came back together later', () => {
+  it('mark the pair line red during the run, saying it came back together later', () => {
     const results = replay(pitRun({ to: 60, enables: [[20, null]], bursts: [[30, 33], [45, 48]], apart: [30.5, 31.7] }), 60)
-    expect(line(results.get(32))?.state).toBe('amber')
-    expect(line(results.get(60))?.state).toBe('amber')
+    expect(line(results.get(32))?.state).toBe('red')
+    expect(line(results.get(60))?.state).toBe('red')
     expect(line(results.get(60))?.detail).toMatch(/together again for 4\.3 s after/)
     expect(markOnRun(results.get(60)!.onchecks).filter((l) => l.byEye).map((l) => l.state)).toEqual(['by eye', 'by eye', 'by eye', 'by eye', 'by eye'])
   })

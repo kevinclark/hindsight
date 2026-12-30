@@ -36,10 +36,10 @@ function firstBurstEnd(o: ReturnType<typeof open>): number {
 }
 
 describe.skipIf(!have('kickerApart'))('a pit run with the kicker apart all run', () => {
-  it('goes amber during its first kicker burst, not after power-off', () => {
+  it('goes red during its first kicker burst, not after power-off', () => {
     const o = open('kickerApart')
     const steps = [...replayLive(o.log, o.profile, o.choice)]
-    const first = steps.find((s) => pairLine(s).state === 'amber')
+    const first = steps.find((s) => pairLine(s).state === 'red')
     expect(first).toBeDefined()
     // Within a check (1 s) of the end of the first burst, the robot still enabled.
     expect(first!.now).toBeLessThanOrEqual(firstBurstEnd(o) + 1)
@@ -54,10 +54,10 @@ describe.skipIf(!have('kickerApartThenFine'))('a pit run apart in its first enab
   it('flags the first burst and says it came back together later', () => {
     const o = open('kickerApartThenFine')
     const steps = [...replayLive(o.log, o.profile, o.choice)]
-    const firstAmber = steps.findIndex((s) => pairLine(s).state === 'amber')
-    expect(firstAmber).toBeGreaterThanOrEqual(0)
+    const firstRed = steps.findIndex((s) => pairLine(s).state === 'red')
+    expect(firstRed).toBeGreaterThanOrEqual(0)
     const last = steps[steps.length - 1]
-    expect(pairLine(last).state).toBe('amber')
+    expect(pairLine(last).state).toBe('red')
     expect(pairLine(last).detail).toMatch(/together again for \d+\.\d s after/)
     const finding = last.result.onchecks.verdict.items.find((i) => i.finding.rule === 'mech/pair-decoupled')!.finding
     expect(finding.evidence['cleared later in the log']).toBe('yes')
@@ -88,9 +88,10 @@ describe.skipIf(!have('healthyPit'))('a healthy pit run', () => {
 
 describe.skipIf(!have('kickerApartMatch') || !have('healthyMatch'))('matches', () => {
   const analyse = (role: keyof typeof files) => analyzeFiles([{ name: 'm.wpilog', bytes: new Uint8Array(readFileSync(path(role))) }]).analyses[0].report
-  it('a match played with the kicker apart: one amber finding naming the leader as free', () => {
+  it('a match played with the kicker apart: one red finding naming the leader as free', () => {
     const f = analyse('kickerApartMatch').findings.filter((x) => x.rule === 'mech/pair-decoupled')
     expect(f).toHaveLength(1)
+    expect(f[0].severity).toBe('error')
     expect(f[0].evidence['ran free']).toBe('Kicker leader')
     expect(f[0].evidence['longest stretch apart (s)']).toBeGreaterThan(10)
   })

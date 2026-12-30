@@ -75,7 +75,7 @@ const freeFor = (who: number, from: number, seconds: number): Motion => ({
 
 test('[RF-01] the rule\'s id, severity, kind and cause ids are the ones kept in saved summaries', () => {
   const { id, severity, judges, who, forEach, causes } = runningFree
-  expect({ id, severity, judges, who, forEach }).toEqual({ id: 'mech/motor-running-free', severity: 'warning', judges: 'fault', who: ['pit'], forEach: 'motorGroup' })
+  expect({ id, severity, judges, who, forEach }).toEqual({ id: 'mech/motor-running-free', severity: 'error', judges: 'fault', who: ['pit'], forEach: 'motorGroup' })
   expect(causes.map((c) => c.id)).toEqual(['belt-off', 'loose', 'broken'])
   expect(run(freeFor(1, 20, 3)).findings[0].key).toBe('mech/motor-running-free · Belt')
 })

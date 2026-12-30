@@ -371,7 +371,8 @@ commit, reseat a controller).
   is NO-GO at once). A robot already on for 30 s gets a full verdict at once.
 - **On checks:** while the robot is enabled (the pit on-check: each mechanism driven by hand) Foresight grades the
   `onCheck` rules over every enabled run since the code started, shown under "On checks" (checklist section 8) and
-  never GO; today `mech/pair-decoupled` (two motors on one shaft more than 4 % apart for 0.5 s). The last grade stays
+  never GO; today `mech/pair-decoupled` (two motors on one shaft more than 4 % apart for 0.5 s: red, so NO-GO). A run that hasn't
+  happened yet reads "not checked" on its line and doesn't hold the rest of the check back. The last grade stays
   on the page when the robot is powered off mid-run.
 - **Battery:** `power/rest-voltage` is context in Foresight, never NO-GO: pit checks run on a practice battery and a
   fresh one goes in at the queue, after the last moment Foresight can see the robot.
