@@ -371,7 +371,8 @@ commit, reseat a controller).
   is NO-GO at once). A robot already on for 30 s gets a full verdict at once.
 - **On checks:** while the robot is enabled (the pit on-check: each mechanism driven by hand) Foresight grades the
   `onCheck` rules over every enabled run since the code started, shown under "On checks" (checklist section 8) and
-  never GO; today `mech/pair-decoupled` (two motors on one shaft more than 4 % apart for 0.5 s: red, so NO-GO). A run that hasn't
+  never GO; today `mech/pair-decoupled` (two motors on one shaft more than 4 % apart for 0.5 s: red). The verdict reads NO-GO once the robot is disabled and
+  the checks have run again; Connect starts over, so after a repair connect again and run it once more. A run that hasn't
   happened yet reads "not checked" on its line and doesn't hold the rest of the check back. The last grade stays
   on the page when the robot is powered off mid-run.
 - **Battery:** `power/rest-voltage` is context in Foresight, never NO-GO: pit checks run on a practice battery and a
@@ -386,7 +387,8 @@ commit, reseat a controller).
   alliance (they reset on the field).
 - **Wanted checks** (`src/rules/wanted.ts`) fold away under the checklist as grey context: problems no check can
   see yet, never a finding and never in the verdict. One whose covering check could run drops off the list.
-- **Red is earned:** every check is amber until `scripts/foresight-backtest.ts` finds no false reds on field logs;
+- **Red is earned:** every check is amber until `scripts/foresight-backtest.ts` finds no false reds on field logs
+  (an on-check rule: the on-check backtest on pit runs);
   the screen says how many logs each red was proven on (`src/foresight/proven.ts`, `docs/measurements.md`).
 - **Download for Claude** (under Readings) saves the counts, clock, verdict and which signals never came.
 

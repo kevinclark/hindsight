@@ -153,6 +153,10 @@ log (the field never attached: 36; 15 matches excluded) is replayed the way `liv
   motor come free end NO-GO, red 80 s and 76.8 s after code start; the 13 others read OK.
 - **Golden over 809 logs** (the library plus the event's folders), before and after: the only difference is the severity
   of 10 findings. The pair rule judged 38 logs and fired on 6; the running-free rule fired on 4, all among those 6.
+- **A bar dropped:** the on-check line used to promise amber until the rule caught a fault outside the logs it was set on. It
+  has not yet; it is red because a missed one cost a whole match.
+- **Known limits:** the verdict reads NO-GO only after the robot is disabled and checked again, and Connect forgets the run.
+  The same fault is two reds on the board (both rules name the mechanism).
 - **What it rests on:** one robot, one mechanism, one event, and a 0.5 s line chosen after seeing the faults.
 - **An on-check rule never makes the verdict NOT CHECKED.** Before the robot is enabled it could not have run, so its line
   says so and the verdict reads as it did before.

@@ -61,7 +61,7 @@ await evalIn(sessionId, `[...document.querySelectorAll('.connect button')].find(
 
 const read = `({ verdict: document.querySelector('.verdict .big')?.innerText ?? '', why: document.querySelector('.verdict p:nth-child(2)')?.innerText ?? '',
   onRun: [...document.querySelectorAll('.onrun .oc')].map(li => li.innerText.replace(/\\s+/g, ' ')),
-  amber: !!document.querySelector('.onrun .oc.amber'), status: [...document.querySelectorAll('.connect .status')].map((e) => e.innerText).join(' | ') })`
+  amber: !!document.querySelector('.onrun .oc.amber, .onrun .oc.red'), status: [...document.querySelectorAll('.connect .status')].map((e) => e.innerText).join(' | ') })`
 async function shot(name: string, width: number | null) {
   if (width) await send('Emulation.setDeviceMetricsOverride', { width, height: 844, deviceScaleFactor: 2, mobile: true }, sessionId)
   await sleep(400)
