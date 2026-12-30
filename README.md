@@ -260,6 +260,8 @@ settings**: it tells students what to set and which line to change, and they do 
   5 A over the limit, the longest burst (≤ 0.2 s is the limiter catching up), and time at the limit. Plus a what-if
   for one group's supply limit (the Power tab's model, with its error), the robot current budget on the weakest
   fleet battery, and the hard-stop zeroing check.
+- **Pit display** (Tools menu, top of the page): a second window for a monitor in the pit, readable from a few metres: what to fix, the next match, the next battery.
+  It can replay a past event, and its colours, words and layout are one file to edit (`docs/pit-display.md`).
 - **Limits wizard** (Tools menu, top of the page): a supply-limit sweep the students run with the robot. Pick the mechanism, then
   for each limit: set it in Phoenix Tuner X, run 3 spin-ups from standstill, drop the log in. It measures each run,
   checks the limit took effect on every motor, flags runs that can't be compared, and recommends the limit at the knee,
